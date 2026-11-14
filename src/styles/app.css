@@ -1568,3 +1568,151 @@
     padding: 0 6px 0 7px;
   }
 }
+
+/* ---- fit the window ------------------------------------------------------------------ */
+/*
+ * The whole game fits the window (or the lobby's frame) on any screen: the page never scrolls.
+ * The header, bet panels and footer take the room they need and the stage gets the rest; the
+ * stage redraws its scene for whatever shape it ends up (see Stage).
+ */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+.app {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell {
+  height: 100%;
+  gap: 8px;
+}
+
+.shell > .topbar,
+.shell > .footer {
+  flex: none;
+}
+
+.layout {
+  flex: 1 1 0;
+  min-height: 0;
+  flex-wrap: nowrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.layout__main {
+  flex: 1 1 0;
+  min-height: 0;
+  gap: 8px;
+}
+
+.layout__main > .stage {
+  flex: 1 1 0;
+  min-height: 140px;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+.layout__main > .toast {
+  flex: none;
+}
+
+.layout__side {
+  flex: none;
+}
+
+/* below the stage the two bets sit side by side when there's room; the history needs the side column */
+.layout .bet-panel {
+  flex-basis: 340px;
+}
+
+.layout__side > .panel {
+  display: none;
+}
+
+.footer {
+  padding: 4px 4px 0;
+  font-size: 12px;
+}
+
+/* wide windows (laptops, desktops, tablets and phones held sideways): bets and history beside the stage */
+@media (min-width: 700px) and (min-aspect-ratio: 13/10) {
+  .layout {
+    flex-direction: row;
+  }
+  .layout__side {
+    flex: none;
+    width: clamp(320px, 30vw, 420px);
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .layout .bet-panel {
+    flex-basis: 100%;
+  }
+  .layout__side > .panel {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .layout__side .bet-rows {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 560px) {
+  .footer {
+    padding: 2px 8px calc(2px + env(safe-area-inset-bottom));
+    font-size: 11px;
+  }
+  .layout__main > .stage {
+    min-height: 160px;
+  }
+}
+
+/* short windows (phones held sideways, small frames): one slim header row so the stage keeps its height */
+@media (max-height: 540px) and (min-width: 561px) {
+  .shell {
+    --shell-pad: 8px;
+    gap: 6px;
+  }
+  .topbar {
+    flex-wrap: nowrap;
+    padding: 4px 8px;
+  }
+  .topbar__left {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .topbar__tags,
+  .topbar .kicker,
+  .topbar__left > svg {
+    display: none;
+  }
+  .topbar__title h1 {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  .topbar__right {
+    flex-wrap: nowrap;
+  }
+  .topbar .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .footer {
+    padding-top: 0;
+    font-size: 11px;
+  }
+}

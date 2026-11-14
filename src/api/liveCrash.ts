@@ -10,8 +10,7 @@
 // the API's /api/dev-token.
 
 import * as signalR from '@microsoft/signalr';
-
-export const API_BASE = ((import.meta.env.VITE_GAME_API_URL as string | undefined) || 'http://localhost:5003').replace(/\/$/, '');
+import { API_BASE } from './base';
 
 export type RoundStatus = 'BETTING' | 'FLYING' | 'CRASHED';
 export type BetStatus = 'Pending' | 'Active' | 'CashedOut' | 'Lost' | 'Cancelled';
