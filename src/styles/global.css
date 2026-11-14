@@ -217,3 +217,32 @@ p {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* scrollbars in the game's colours (gold on dark) instead of the browser's white ones */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 180, 90, 0.55) rgba(255, 255, 255, 0.04);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(217, 180, 90, 0.55);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(217, 180, 90, 0.85);
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}

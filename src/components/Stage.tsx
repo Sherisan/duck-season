@@ -110,11 +110,14 @@ function Splash({ x, t, size = 1 }: { x: number; t: number; size?: number }) {
 
 /** Phones: the whole scene, with the near shore below it for the altitude gauge. */
 const PHONE_VIEW = { x: 0, w: 1000, h: 680 };
+/** Wider screens: the scene with a strip of the near shore (grass and flowers) for the gauge to sit on. */
+const WIDE_VIEW = { w: 1000, h: 650 };
 
 export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
   const svgRef = useRef<SVGSVGElement>(null);
   // a tall stage (phones) shows the scene and near shore, fitted to its width, with sky above for the
-  // read-outs; a stage a little taller than the scene fits it whole; wider stages crop some sky
+  // read-outs; wider stages show a strip of the near shore under the scene, fitting it whole or
+  // cropping some sky
   const [fit, setFit] = useState<'slice' | 'meet' | 'phone'>('slice');
   // on phones, the scene y of the top of the stage, where the dusk sky starts
   const [skyTop, setSkyTop] = useState(0);
@@ -125,7 +128,7 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
       const { width, height } = entry.contentRect;
       const r = width > 0 ? height / width : 0;
       const phone = r > PHONE_VIEW.h / PHONE_VIEW.w;
-      setFit(phone ? 'phone' : r > 560 / 1000 ? 'meet' : 'slice');
+      setFit(phone ? 'phone' : r > WIDE_VIEW.h / WIDE_VIEW.w ? 'meet' : 'slice');
       setSkyTop(phone ? Math.floor(PHONE_VIEW.h - r * PHONE_VIEW.w) : 0);
     });
     ro.observe(svg);
@@ -402,7 +405,7 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
         <svg
           ref={svgRef}
           className="stage__svg"
-          viewBox={fit === 'phone' ? `${PHONE_VIEW.x} 0 ${PHONE_VIEW.w} ${PHONE_VIEW.h}` : '0 0 1000 560'}
+          viewBox={fit === 'phone' ? `${PHONE_VIEW.x} 0 ${PHONE_VIEW.w} ${PHONE_VIEW.h}` : `0 0 ${WIDE_VIEW.w} ${WIDE_VIEW.h}`}
           preserveAspectRatio={`xMidYMax ${fit === 'slice' ? 'slice' : 'meet'}`}
           role="img"
           aria-label="Sir Reginald, a portly English gentleman, aims his shotgun at a duck over a marsh at sunset"
@@ -577,7 +580,7 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
             />
           </g>
           <SceneForeground />
-          {fit === 'phone' && <SceneNearShore />}
+          <SceneNearShore />
         </svg>
       </div>
 

@@ -869,8 +869,8 @@ const NEAR_FLOWERS: [Bloom, number, number, number][] = [
 ];
 
 /**
- * Phones only: the lake and the hunter's bank carry on towards us down to a near shore, which
- * gives the altitude gauge its own strip of ground below the scene (y 560–680).
+ * The lake and the hunter's bank carry on towards us down to a near shore, which gives the
+ * altitude gauge its own strip of ground below the scene (y 560–680; wider screens show the top of it).
  */
 export const SceneNearShore = memo(function SceneNearShore() {
   const id = useId().replace(/:/g, '');
