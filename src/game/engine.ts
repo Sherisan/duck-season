@@ -6,7 +6,7 @@
 
 export const WAIT_MS = 5000;
 export const HOLD_MS = 3400;
-export const GROWTH = 0.11;
+export const GROWTH = 0.2;
 export const HOUSE_EDGE = 0.01;
 export const MAX_MULT = 10000;
 /** Smallest stake, and the lowest auto cash-out target. */
@@ -70,15 +70,15 @@ export function sightRadius(m: number): number {
 
 /** How quickly the sight closes in on the duck (per second). Faster at high multipliers and after each miss. */
 export function trackRate(m: number, misses: number): number {
-  return 1.3 + 2.6 * Math.min(1, Math.log(m) / Math.log(20)) + misses * 0.9;
+  return 2.6 + 3.4 * Math.min(1, Math.log(m) / Math.log(20)) + misses * 1.2;
 }
 
 /**
- * Seconds until his next shot: the first comes 1.4–3s after take-off, then 1.1–2.4s after each miss.
+ * Seconds until his next shot: the first comes 0.9–1.8s after take-off, then 0.6–1.3s after each miss.
  * r is a uniform draw from the round's seeded generator, so shot times are fixed in advance too.
  */
 export function shotGap(r: number, first: boolean): number {
-  return first ? 1.4 + r * 1.6 : 1.1 + r * 1.3;
+  return first ? 0.9 + r * 0.9 : 0.6 + r * 0.7;
 }
 
 /** Deterministic generator for a round's shot times, seeded from its server seed and nonce. */
@@ -115,7 +115,7 @@ export function airLine(top: number): number {
   return top + 0.22 * (560 - top);
 }
 /** Top speed of the steered duck, in scene units per second. */
-export const DUCK_SPEED = 620;
+export const DUCK_SPEED = 430;
 
 /** Gun angle in degrees for a target point, clamped to a natural range. */
 export function aimAngle(x: number, y: number, k = HUNTER_SCALE): number {

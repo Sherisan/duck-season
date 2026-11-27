@@ -6,8 +6,8 @@
 // over SignalR (/livecrashhub) and converts server times to this page's clock.
 //
 // Session: the lobby launches the game as /?token=<jwt> (the token names the
-// game). In local dev, with no token in the URL, a demo token is fetched from
-// the API's /api/dev-token.
+// game). Opened directly, with no token in the URL, the game plays in demo
+// mode with a token from the API's /api/dev-token.
 
 import * as signalR from '@microsoft/signalr';
 import { API_BASE } from './base';
@@ -112,8 +112,9 @@ export class LiveCrashClient {
     try {
       return await this.open();
     } catch (e) {
-      // A saved dev token can outlive its 4 hours: get a fresh one.
-      if (!import.meta.env.DEV) throw e;
+      // A saved demo token can outlive its 4 hours: get a fresh one. A lobby (real) session is never
+      // swapped for a demo one.
+      if (!this.isDemo()) throw e;
       await this.fetchDevToken();
       return this.open();
     }
@@ -197,8 +198,21 @@ export class LiveCrashClient {
     } else {
       this.token = sessionStorage.getItem(key);
     }
-    if (!this.token && import.meta.env.DEV) await this.fetchDevToken();
+    // opened directly (not from the lobby): play in demo mode with a demo balance
+    if (!this.token) await this.fetchDevToken();
     if (!this.token) throw new Error('No game session. Open the game from the lobby.');
+  }
+
+  /** Demo sessions belong to players named demo_… (see the API's /api/dev-token). */
+  private isDemo(): boolean {
+    try {
+      const body = this.token?.split('.')[1];
+      if (!body) return true;
+      const sub = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/'))).sub as string | undefined;
+      return !sub || sub.startsWith('demo_');
+    } catch {
+      return false;
+    }
   }
 
   private async fetchDevToken() {
