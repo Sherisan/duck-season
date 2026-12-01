@@ -3,7 +3,7 @@ import { BetPanel } from './components/BetPanel';
 import { GameMenu } from './components/GameMenu';
 import { Footer, Header } from './components/Header';
 import { HowToPlay } from './components/HowToPlay';
-import { BetHistory } from './components/Sidebar';
+import { BetsPanel } from './components/Sidebar';
 import { Stage } from './components/Stage';
 import { useEngine, useGameState } from './game/useGame';
 
@@ -39,7 +39,7 @@ export default function App() {
                 <BetPanel key={i} index={i} s={s} engine={engine} />
               ))}
             </div>
-            <BetHistory rows={s.rows} />
+            <BetsPanel s={s} />
           </aside>
         </div>
 

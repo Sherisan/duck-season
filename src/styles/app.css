@@ -979,6 +979,108 @@
   padding: 0;
 }
 
+/* ---- bets panel: "All bets" (this round, everyone) and "My bets" tabs ----------------- */
+.bets-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--line);
+}
+
+.bets-tab {
+  padding: 9px 6px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bets-tab.is-on {
+  color: #fff;
+  border-bottom-color: var(--game);
+  background: rgba(108, 196, 255, 0.06);
+}
+
+.bets-summary {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 11px 4px;
+  font-size: 12px;
+}
+
+.bets-summary__total {
+  font-weight: 700;
+}
+
+.bets-cols {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 11px 6px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.player-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  padding: 6px 11px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.player-row:first-child {
+  border-top: 0;
+}
+
+.player-row__badge {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+}
+
+.player-row__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.player-row__name > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.player-row__result {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.player-row__at {
+  margin-right: 4px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
 .bet-row {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr) auto;
@@ -1746,12 +1848,13 @@ body,
  */
 @media (min-width: 700px) and (min-aspect-ratio: 13/10) {
   .layout__side {
-    width: clamp(290px, 25vw, 360px);
+    /* 30% wider than before (290px · 25vw · 360px) */
+    width: clamp(377px, 32.5vw, 468px);
     gap: 6px;
   }
   .layout__side .bet-panel {
-    /* everything in the bet panels drawn at 60% size */
-    zoom: 0.6;
+    /* everything in the bet panels drawn at 90% size (they still fill the column's width) */
+    zoom: 0.9;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(124px, 36%);
     grid-template-areas:

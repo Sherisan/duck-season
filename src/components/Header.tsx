@@ -46,14 +46,6 @@ export function Header({ balance, soundOn, engine, sfx, onHelp, onMenu }: Props)
             <span className="balance__value num">{fmt(balance)}</span>
             <span className="balance__unit">{engine.getSnapshot().currency || 'balance'}</span>
           </div>
-          <button className="btn-ghost btn-ghost--sm" onClick={() => void engine.refreshBalance()} aria-label="Refresh balance">
-            Refresh
-          </button>
-          {engine.isDemo && (
-            <button className="btn-ghost btn-ghost--sm" onClick={() => void engine.refillDemo()} aria-label="Refill demo balance">
-              Refill
-            </button>
-          )}
         </div>
         <button className="icon-btn" aria-label="How to play" onClick={onHelp}>
           <HelpIcon />

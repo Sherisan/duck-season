@@ -19,7 +19,7 @@ import {
 } from './engine';
 import type { HistoryBet, LiveConfig, LiveCrashClient, LiveRound, LiveSnapshot, MyBet } from '../api/liveCrash';
 import { fmt, fmtX, parseAmount, parseNum } from './format';
-import type { BetRow, GameState, RoundsOption, Slot } from './types';
+import type { BetRow, GameState, PublicBet, RoundsOption, Slot } from './types';
 
 type Work = Pick<
   GameState,
@@ -90,6 +90,18 @@ export class GameEngine {
     this.viewTop = top;
   }
 
+  /** How large the stage draws the duck (1 = as drawn): edge margins and near misses grow with it. */
+  private duckK = 1;
+  setDuckScale(k: number) {
+    this.duckK = k;
+  }
+
+  /** The sky the duck may fly in, with margins that keep the whole (scaled) duck on screen. */
+  private get sky() {
+    const k = this.duckK;
+    return { minX: SKY.minX * k, maxX: 1000 - (1000 - SKY.maxX) * k, minY: SKY.minY * k };
+  }
+
   constructor(private live: LiveCrashClient) {
     const now = performance.now();
     this.state = {
@@ -126,6 +138,7 @@ export class GameEngine {
       stats: { rounds: 0, wagered: 0, profit: 0, best: 0 },
       rows: [],
       rowId: 0,
+      roundBets: [],
       toast: 'Connecting to the game server…',
       celebrate: null,
       burstAt: 0,
@@ -176,6 +189,8 @@ export class GameEngine {
       round: (r) => this.onRound(r),
       tick: (m, serverMs) => this.onTick(m, serverMs),
       myBet: (b, balance) => this.onMyBet(b, balance),
+      betPlaced: (b) => this.onPublicBet(b),
+      cashedOut: (b) => this.onPublicBet(b),
       resync: (s) => this.applySnapshot(s),
       status: (st, message) => {
         this.set({ online: st === 'online', toast: st === 'online' ? null : (message ?? null) });
@@ -250,6 +265,7 @@ export class GameEngine {
       online: true,
       currency: s.player.currency,
       history: s.state.history.map((h) => h.crashPoint).slice(0, MAX_HISTORY),
+      roundBets: s.state.bets.filter((b) => b.roundId === r.id),
     });
     this.round = null;
     this.onRound(r, true);
@@ -301,6 +317,18 @@ export class GameEngine {
       this.lose(w, b.slot, this.state.mult);
       this.set(w);
     }
+  }
+
+  /**
+   * A bet placed or cashed out by anyone in this game. Bets for a newer round start a fresh list;
+   * a cash-out replaces the bet it settles (same round, player and slot).
+   */
+  private onPublicBet(b: PublicBet) {
+    const cur = this.state.roundBets;
+    const fresh = cur.length > 0 && cur[0].roundId !== b.roundId ? [] : cur;
+    const i = fresh.findIndex((x) => x.roundId === b.roundId && x.player === b.player && x.slot === b.slot);
+    const roundBets = i >= 0 ? fresh.map((x, j) => (j === i ? { ...x, ...b } : x)) : [...fresh, b];
+    this.set({ roundBets });
   }
 
   /** Bet i went down with the duck at m. */
@@ -465,8 +493,9 @@ export class GameEngine {
       } else {
         // its own path, kept inside the part of the sky the stage shows
         const p = duckPosition(m, t);
-        duckX = clamp(p.x, SKY.minX, SKY.maxX);
-        duckY = Math.max(p.y, this.viewTop + SKY.minY);
+        const sky = this.sky;
+        duckX = clamp(p.x, sky.minX, sky.maxX);
+        duckY = Math.max(p.y, this.viewTop + sky.minY);
       }
       const duckVX = (duckX - s.duckX) / dts;
       const duckVY = (duckY - s.duckY) / dts;
@@ -489,7 +518,8 @@ export class GameEngine {
       let misses = s.misses;
       if (t >= this.nextShotT) {
         // a near miss: the shot whistles just under the duck's belly or just over its head
-        const { side, gap } = this.nextMiss;
+        const { side } = this.nextMiss;
+        const gap = this.nextMiss.gap * this.duckK;
         misses = [...s.misses, { at: now, x: duckX, y: duckY + side * gap, duckX, duckY, side }];
         this.nextShotT = t + shotGap(this.rng(), false);
         this.nextMiss = pickMiss();
@@ -599,6 +629,8 @@ export class GameEngine {
       nextHash: r.serverSeedHash,
       mult: 1,
       points: [],
+      // a new round: last round's bets leave the list (a reload keeps this round's)
+      ...(restore ? {} : { roundBets: this.state.roundBets.filter((b) => b.roundId === r.id) }),
     });
     if (restore) return;
 
@@ -644,10 +676,11 @@ export class GameEngine {
     if (this.state.phase !== 'flying') return;
     const line = view.air ?? airLine(view.top);
     if (Math.abs(line - this.state.airLine) > 1) this.set({ airLine: line });
-    const px = clamp(x, Math.max(SKY.minX, view.left + SKY.minX), Math.min(SKY.maxX, view.right - (1000 - SKY.maxX)));
+    const sky = this.sky;
+    const px = clamp(x, Math.max(sky.minX, view.left + sky.minX), Math.min(sky.maxX, view.right - (1000 - sky.maxX)));
     const maxY = px < SKY_OVER_HUNTER.maxX ? SKY_OVER_HUNTER.maxY : SKY.maxY;
     if (this.breathless) return;
-    this.pointer = { x: px, y: clamp(y, Math.min(view.top + SKY.minY, maxY), maxY) };
+    this.pointer = { x: px, y: clamp(y, Math.min(view.top + sky.minY, maxY), maxY) };
     if (!this.state.steering) this.set({ steering: true });
   }
 

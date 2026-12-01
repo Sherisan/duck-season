@@ -49,6 +49,16 @@ export interface Stats {
   best: number;
 }
 
+/** A bet in the current round, anyone's: the name is the player's (masked for others by the server). */
+export interface PublicBet {
+  roundId: number;
+  player: string;
+  slot: number;
+  amount: number;
+  cashedOutAt: number | null;
+  win: number | null;
+}
+
 export interface BetRow {
   id: number;
   round: number;
@@ -141,6 +151,8 @@ export interface GameState {
   stats: Stats;
   rows: BetRow[];
   rowId: number;
+  /** Every player's bets in the current round (from the server), in the order they were placed. */
+  roundBets: PublicBet[];
   toast: string | null;
   celebrate: Celebration | null;
   burstAt: number;

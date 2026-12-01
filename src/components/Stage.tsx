@@ -1,4 +1,4 @@
-import { Bullet, BulletDefs } from '../art/Bullet';
+import { Bullet, BulletDefs, MuzzleBlast } from '../art/Bullet';
 import { Duck, type DuckState } from '../art/Duck';
 import { Hunter, type HunterMood } from '../art/Hunter';
 import { CrocLeaper, LEAPER_HEAD } from '../art/Croc';
@@ -122,11 +122,14 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
   const [fit, setFit] = useState<'slice' | 'meet' | 'phone'>('slice');
   // on phones, the scene y of the top of the stage, where the dusk sky starts
   const [skyTop, setSkyTop] = useState(0);
+  // the stage's width on screen, in pixels: small screens draw the duck larger so it stays easy to see
+  const [stageW, setStageW] = useState(1000);
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
+      if (width > 0) setStageW(width);
       const r = width > 0 ? height / width : 0;
       const phone = r > PHONE_VIEW.h / PHONE_VIEW.w;
       setFit(phone ? 'phone' : r > WIDE_VIEW.h / WIDE_VIEW.w ? 'meet' : 'slice');
@@ -179,7 +182,9 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
   // phones draw the scene small, so the hunter, duck and croc are drawn larger there than on wider screens
   const wide = fit !== 'phone';
   const hk = wide ? HUNTER_SCALE_WIDE : HUNTER_SCALE;
-  const dk = wide ? 0.9 : 1.1;
+  // the duck's size: 0.9 on a desktop-sized stage, growing on narrower ones up to 1.7 on a phone
+  const dk = Math.min(1.7, Math.max(0.9, 640 / stageW));
+  useEffect(() => engine.setDuckScale(dk), [engine, dk]);
   const ck = wide ? 0.8 : 1;
 
   // the shot line, from the muzzle to where the duck was hit
@@ -300,7 +305,6 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
   // knocking a feather loose; the pellets fan out on the side away from the duck
   let missShot: {
     bullet: { x: number; y: number; angle: number; trail: number; spread: number; side: 1 | -1 } | null;
-    smoke: { x1: number; y1: number; x2: number; y2: number };
     fade: number;
     whizz: { x: number; y: number; a: number; o: number } | null;
     feather: { x: number; y: number; r: number; o: number } | null;
@@ -329,13 +333,13 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
               x: from.x + sx * head,
               y: from.y + sy * head,
               angle: (Math.atan2(sy, sx) * 180) / Math.PI,
-              trail: Math.min(head, 240),
+              // a short motion-blur streak, not a line across the sky
+              trail: Math.min(head, 110),
               // the buckshot fans out with distance, on the side away from the duck
               spread: Math.min(1, head / len),
               side: px * -sy + py * sx > 0 ? 1 : -1,
             }
           : null,
-      smoke: { x1: from.x, y1: from.y, x2: from.x + sx * head, y2: from.y + sy * head },
       fade: me < travel ? 1 : Math.max(0, 1 - (me - travel) / 0.25),
       whizz: passed >= 0 && passed < 0.4 ? { x: lastMiss.x, y: lastMiss.y, a: (Math.atan2(sy, sx) * 180) / Math.PI, o: 1 - passed / 0.4 } : null,
       feather:
@@ -348,6 +352,15 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
             }
           : null,
     };
+  }
+
+  // the blast at the muzzle for the latest shot: the kill shot after the crash, else the last miss
+  let blast: { x: number; y: number; angle: number; t: number } | null = null;
+  if (ph === 'crashed' && !quiet && e < 1.8) {
+    blast = { x: mz.x, y: mz.y, angle: (Math.atan2(uy, ux) * 180) / Math.PI, t: e };
+  } else if (lastMiss && me < 1.8) {
+    const from = muzzlePosition(aimAngle(lastMiss.x, lastMiss.y, hk), hk);
+    blast = { x: from.x, y: from.y, angle: (Math.atan2(lastMiss.y - from.y, lastMiss.x - from.x) * 180) / Math.PI, t: me };
   }
 
   // --- hunter -------------------------------------------------------------
@@ -423,7 +436,8 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
     };
   }
 
-  const shake = ph === 'crashed' && !quiet && e < 0.45 ? 1 - e / 0.45 : 0;
+  // the camera jolts with every shot: hard for the kill, a short kick for a miss
+  const shake = ph === 'crashed' && !quiet && e < 0.45 ? 1 - e / 0.45 : me < 0.15 ? (1 - me / 0.15) * 0.35 : 0;
   const shakeX = shake ? (Math.random() - 0.5) * 16 * shake : 0;
   const shakeY = shake ? (Math.random() - 0.5) * 12 * shake : 0;
   const danger = ph === 'flying' ? Math.min(0.42, (Math.log(m) / Math.log(60)) * 0.42) : 0;
@@ -572,8 +586,6 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
             })}
           {missShot && (
             <g strokeLinecap="round" pointerEvents="none">
-              {/* a faint smoke line left along the path */}
-              <line {...missShot.smoke} stroke="#fff1c4" strokeWidth="1.4" opacity={0.3 * missShot.fade} />
               {missShot.bullet && <Bullet {...missShot.bullet} />}
               {/* the air whipping past the duck */}
               {missShot.whizz && (
@@ -615,7 +627,7 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
           {ph === 'flying' && (
             // phones draw the scene small, so the sight is drawn larger there; bold strokes with a dark
             // outline keep it readable against any part of the sky
-            <g transform={`translate(${s.aimX.toFixed(1)} ${s.aimY.toFixed(1)}) scale(${wide ? 0.45 : 0.8})`}>
+            <g transform={`translate(${s.aimX.toFixed(1)} ${s.aimY.toFixed(1)}) scale(${(dk / 2).toFixed(3)})`}>
               <circle r="54" fill="rgba(108, 196, 255, 0.1)" />
               {/* rotating bezel: four arcs with notches */}
               <g className="reticle">
@@ -650,14 +662,12 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
           ))}
           {shot && (
             <g strokeLinecap="round" opacity={shot.fade}>
-              {/* faint smoke line left along the whole path */}
-              <line x1={mz.x} y1={mz.y} x2={shot.hx} y2={shot.hy} stroke="#fff1c4" strokeWidth="1.2" opacity=".35" />
               {h < 0 && (
                 <Bullet
                   x={shot.hx}
                   y={shot.hy}
                   angle={(Math.atan2(uy, ux) * 180) / Math.PI}
-                  trail={Math.min(240, Math.hypot(shot.hx - mz.x, shot.hy - mz.y))}
+                  trail={Math.min(110, Math.hypot(shot.hx - mz.x, shot.hy - mz.y))}
                   spread={Math.min(1, e / SHOT_TRAVEL) * 0.7}
                 />
               )}
@@ -679,11 +689,17 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
               aim={aim - kick * 4}
               recoil={-9 * kick}
               flash={(ph === 'crashed' && !quiet && e < 0.16) || me < 0.12}
-              smoke={ph === 'crashed' && !quiet && e < 1.4 ? e / 1.4 : me < 1.4 ? me / 1.4 : -1}
+              smoke={-1}
               bubble={bubble}
               accent="#6cc4ff"
             />
           </g>
+          {/* muzzle blast, smoke and sparks, in front of the gun; sized with the hunter */}
+          {blast && (
+            <g transform={`translate(${blast.x.toFixed(1)} ${blast.y.toFixed(1)}) scale(${(hk / HUNTER_SCALE).toFixed(3)}) translate(${(-blast.x).toFixed(1)} ${(-blast.y).toFixed(1)})`}>
+              <MuzzleBlast {...blast} />
+            </g>
+          )}
           <SceneForeground />
           <SceneNearShore />
         </svg>
@@ -692,6 +708,17 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
       <div className="stage__vignette" aria-hidden="true" />
       <div className="stage__danger" aria-hidden="true" style={{ opacity: danger }} />
       <div className="stage__flash" aria-hidden="true" style={{ opacity: ph === 'crashed' && !quiet && e < 0.25 ? 0.45 * (1 - e / 0.25) : 0 }} />
+
+      {/* the last rounds' crash points, newest on the left */}
+      {s.history.length > 0 && (
+        <ol className="mult-history" aria-label="Last rounds' multipliers">
+          {s.history.map((x, i) => (
+            <li key={`${s.history.length - i}`} className={`mult-pill ${x >= 10 ? 'mult-pill--high' : x >= 2 ? 'mult-pill--mid' : 'mult-pill--low'}`}>
+              {fmtX(x)}
+            </li>
+          ))}
+        </ol>
+      )}
 
       <div className="stage__center">
         <span className={`stage__kicker ${kickerClass}`}>{kicker}</span>

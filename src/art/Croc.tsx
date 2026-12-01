@@ -44,10 +44,33 @@ const LOWER_TEETH: [number, number][] = [
   [109, 5],
 ];
 
-/** One conical tooth from the jaw line at (x, 0), `dir` 1 pointing down, -1 up. */
-function tooth(x: number, len: number, dir: 1 | -1) {
-  const w = len > 9 ? 3.4 : 2.6;
-  return `M${x - w} 0 Q${x - w * 0.3} ${(len * 0.75 * dir).toFixed(1)} ${x + 0.5} ${len * dir} Q${x + w * 0.5} ${(len * 0.55 * dir).toFixed(1)} ${x + w} 0 Z`;
+/**
+ * One crocodile tooth from the jaw line at (x, 0), `dir` 1 pointing down, -1 up: a thick conical
+ * peg that tapers to a blunt point leaning back towards the throat, shaded on its back edge, with a
+ * wet glint down its front and a fleshy gum collar round its base.
+ */
+function Tooth({ x, len, dir, fill, gum }: { x: number; len: number; dir: 1 | -1; fill: string; gum: number }) {
+  const w = len > 9 ? 3.7 : 2.8;
+  const back = len * 0.14;
+  const y = (f: number) => n1(len * f * dir);
+  const tipX = n1(x - back);
+  const body =
+    `M${n1(x - w)} 0 C${n1(x - w * 0.95)} ${y(0.45)} ${n1(x - back - 1)} ${y(0.8)} ${tipX} ${y(1)} ` +
+    `C${n1(x - back + 1)} ${y(0.82)} ${n1(x + w * 0.85)} ${y(0.42)} ${n1(x + w)} 0 Z`;
+  // the shaded back edge, towards the throat
+  const shade =
+    `M${n1(x - w)} 0 C${n1(x - w * 0.95)} ${y(0.45)} ${n1(x - back - 1)} ${y(0.8)} ${tipX} ${y(1)} ` +
+    `C${n1(x - back - 0.2)} ${y(0.7)} ${n1(x - w * 0.35)} ${y(0.4)} ${n1(x - w * 0.2)} 0 Z`;
+  const glint = `M${n1(x + w * 0.45)} ${y(0.14)} C${n1(x + w * 0.4)} ${y(0.45)} ${n1(x - back + 0.9)} ${y(0.7)} ${n1(x - back + 0.4)} ${y(0.88)}`;
+  return (
+    <g>
+      <ellipse cx={x} cy={n1(-0.5 * dir)} rx={w + 1.1} ry="1.5" fill="#c4766a" opacity={gum * 0.85} />
+      <path d={body} fill={fill} stroke="#8a7646" strokeWidth=".35" />
+      <path d={shade} fill="#a8904f" opacity=".42" />
+      <path d={glint} stroke="#fffdf6" strokeWidth=".75" strokeLinecap="round" fill="none" opacity=".8" />
+      <ellipse cx={x} cy={n1(0.4 * dir)} rx={w + 0.6} ry=".9" fill="#e3a093" opacity={gum * 0.6} />
+    </g>
+  );
 }
 
 /** Keeled scutes in a row along a back: bumps from x0 to x1 at height y, of size s. */
@@ -519,10 +542,13 @@ export function CrocHead({ open, neck = true }: { open: number; neck?: boolean }
           <stop offset=".5" stopColor="#7e8450" />
           <stop offset="1" stopColor="#e2d7a2" />
         </linearGradient>
-        <radialGradient id={`${id}-mouth`} cx=".1" cy=".5" r=".95">
-          <stop offset="0" stopColor="#3a1c16" />
-          <stop offset=".45" stopColor="#b47a68" />
-          <stop offset="1" stopColor="#e6c4a6" />
+        {/* a real croc's mouth is pale and creamy, darkening to a deep red throat at the hinge */}
+        <radialGradient id={`${id}-mouth`} cx=".08" cy=".5" r=".95">
+          <stop offset="0" stopColor="#230b07" />
+          <stop offset=".3" stopColor="#7e3d2f" />
+          <stop offset=".58" stopColor="#cf9a78" />
+          <stop offset=".82" stopColor="#ecd0a6" />
+          <stop offset="1" stopColor="#f6e4be" />
         </radialGradient>
         <radialGradient id={`${id}-throat`} cx=".35" cy=".5" r=".6">
           <stop offset="0" stopColor="#120604" />
@@ -538,12 +564,19 @@ export function CrocHead({ open, neck = true }: { open: number; neck?: boolean }
           <path d={mouth} />
         </clipPath>
         <linearGradient id={`${id}-old`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#efe2b4" />
-          <stop offset="1" stopColor="#c2a866" />
+          <stop offset="0" stopColor="#e9d9a4" />
+          <stop offset=".6" stopColor="#d8c184" />
+          <stop offset="1" stopColor="#b99c5a" />
         </linearGradient>
         <linearGradient id={`${id}-tooth`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor={IVORY} />
-          <stop offset="1" stopColor="#d6c896" />
+          <stop offset="0" stopColor="#efe3bf" />
+          <stop offset=".55" stopColor={IVORY} />
+          <stop offset="1" stopColor="#e2d3a2" />
+        </linearGradient>
+        {/* the far side's teeth, seen deeper in the mouth: duller and shadowed */}
+        <linearGradient id={`${id}-far`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#b9a473" />
+          <stop offset="1" stopColor="#d9c99a" />
         </linearGradient>
         <radialGradient id={`${id}-iris`} cx=".45" cy=".4" r=".6">
           <stop offset="0" stopColor="#fff2a8" />
@@ -593,10 +626,22 @@ export function CrocHead({ open, neck = true }: { open: number; neck?: boolean }
       <path d={mouth} fill={u('mouth')} />
       <g clipPath={u('inside')}>
         <g transform={`rotate(${-half})`}>
-          <path d={palate} fill="#ead2b6" />
-          <path d={rugae} stroke="#bf9278" strokeWidth="1.4" strokeLinecap="round" fill="none" opacity=".7" />
-          <path d={rugae} stroke="#fff4e4" strokeWidth=".5" strokeLinecap="round" fill="none" opacity=".6" transform="translate(-1.2 -.4)" />
+          <path d={palate} fill="#efd8ae" />
+          <path d={rugae} stroke="#c3936f" strokeWidth="1.4" strokeLinecap="round" fill="none" opacity=".7" />
+          <path d={rugae} stroke="#fff6e2" strokeWidth=".5" strokeLinecap="round" fill="none" opacity=".6" transform="translate(-1.2 -.4)" />
           <path d={`M10 ${n1(4 + half * 0.08)} C40 ${n1(5 + half * 0.2)} 70 ${n1(5 + half * 0.25)} 96 ${n1(4 + half * 0.22)}`} stroke="#fff8ee" strokeWidth="1.1" strokeLinecap="round" fill="none" opacity=".45" />
+          {/* the far jaw's upper teeth, hanging deeper in the mouth */}
+          <g transform="translate(5 3)" opacity={gum * 0.9}>
+            {UPPER_TEETH.slice(2).map(([x, len]) => (
+              <Tooth key={x} x={x} len={len * 0.78} dir={1} fill={u('far')} gum={gum * 0.6} />
+            ))}
+          </g>
+        </g>
+        {/* the far jaw's lower teeth, behind the tongue */}
+        <g transform={`rotate(${half}) translate(5 -2.4)`} opacity={gum * 0.9}>
+          {LOWER_TEETH.slice(2).map(([x, len]) => (
+            <Tooth key={x} x={x} len={len * 0.75} dir={-1} fill={u('far')} gum={gum * 0.6} />
+          ))}
         </g>
         <ellipse cx="6" cy="0" rx="14" ry={Math.max(0.4, half * 0.44)} fill={u('throat')} />
         <path d={valve} fill="#f0cfb8" stroke="#b9806c" strokeWidth=".7" opacity={gum} />
@@ -610,12 +655,29 @@ export function CrocHead({ open, neck = true }: { open: number; neck?: boolean }
           <path d={groove} stroke="#a8705f" strokeWidth="1.1" strokeLinecap="round" fill="none" opacity=".7" />
           <path d={shine} stroke="#fff4ec" strokeWidth="1.3" strokeLinecap="round" fill="none" opacity=".6" />
         </g>
+        {/* soft shadow where the lips fold into the mouth, so the gape reads as deep, not flat */}
+        <g strokeLinecap="round" fill="none">
+          <path d="M-6 0 L118 0" transform={`rotate(${-half}) translate(0 1.5)`} stroke="#3a140e" strokeWidth="9" opacity=".16" />
+          <path d="M-6 0 L118 0" transform={`rotate(${-half}) translate(0 1)`} stroke="#3a140e" strokeWidth="3.5" opacity=".22" />
+          <path d="M-6 0 L118 0" transform={`rotate(${half}) translate(0 -1.2)`} stroke="#3a140e" strokeWidth="8" opacity=".14" />
+          <path d="M-6 0 L118 0" transform={`rotate(${half}) translate(0 -.8)`} stroke="#3a140e" strokeWidth="3" opacity=".2" />
+        </g>
       </g>
       <g stroke="#f7eef0" strokeWidth=".8" fill="none" opacity={spit}>
         {strands.map((d) => (
           <path key={d} d={d} />
         ))}
       </g>
+      {/* the fleshy fold of lip at the corner of the mouth, stretching as the jaws part */}
+      {gum > 0 && (
+        <path
+          d={`M${p2(upper(-14, 2))} Q${n1(6 + half * 0.15)} 0 ${p2(lower(-14, -1))} L-16 0 Z`}
+          fill="#7d7a48"
+          stroke={SKIN_DARK}
+          strokeWidth=".8"
+          opacity={gum}
+        />
+      )}
 
       {/* lower jaw: scaly side, pale underside, teeth pointing up */}
       <g transform={`rotate(${half})`}>
@@ -629,6 +691,13 @@ export function CrocHead({ open, neck = true }: { open: number; neck?: boolean }
           opacity=".6"
         />
         <path d="M-10 4 C30 3 80 3 118 3" stroke={SKIN_DARK} strokeWidth="1.2" fill="none" opacity=".5" />
+        {/* wet light along the pale underside of the jaw, and the folds of the throat skin */}
+        <path d="M-8 18.6 C26 18 70 15.2 112 9.4" stroke="#fff6d8" strokeWidth=".9" strokeLinecap="round" fill="none" opacity=".4" />
+        <g stroke="#a99d68" strokeWidth=".7" opacity=".55">
+          {[-6, 4, 14, 24, 34].map((x) => (
+            <path key={x} d={`M${x} ${n1(19.6 - x * 0.04)} q1.4 -3 0 -6`} fill="none" />
+          ))}
+        </g>
         {/* the gum along the jaw, and sensory pits down its side */}
         <path d="M-4 0 C30 -1.6 80 -1.6 116 -0.6 L116 0.6 C80 0.6 30 0.8 -4 1.4 Z" fill="#c9877a" opacity={gum} />
         <g fill={SKIN_DARK} opacity=".45">
@@ -637,10 +706,7 @@ export function CrocHead({ open, neck = true }: { open: number; neck?: boolean }
           ))}
         </g>
         {LOWER_TEETH.map(([x, len]) => (
-          <g key={x}>
-            <ellipse cx={x + 0.5} cy="-0.6" rx={len > 9 ? 3.6 : 2.8} ry="1" fill="#a8665a" opacity={gum * 0.7} />
-            <path d={tooth(x, len, -1)} fill={u(x % 3 === 0 ? 'old' : 'tooth')} stroke="#a89a68" strokeWidth=".4" />
-          </g>
+          <Tooth key={x} x={x} len={len} dir={-1} fill={u(x % 3 === 0 ? 'old' : 'tooth')} gum={gum} />
         ))}
       </g>
 
@@ -648,11 +714,17 @@ export function CrocHead({ open, neck = true }: { open: number; neck?: boolean }
       <g transform={`rotate(${-half})`}>
         <path d="M2 1 C30 3.4 80 3.4 116 1 L116 2.6 C80 5 30 5 2 3 Z" fill="#c9877a" opacity={gum} />
         {UPPER_TEETH.map(([x, len]) => (
-          <g key={x}>
-            <ellipse cx={x + 0.5} cy="1.8" rx={len > 9 ? 3.6 : 2.8} ry="1" fill="#a8665a" opacity={gum * 0.7} />
-            <path d={tooth(x, len, 1)} fill={u(x % 4 === 1 ? 'old' : 'tooth')} stroke="#a89a68" strokeWidth=".4" />
+          <g key={x} transform="translate(0 1.6)">
+            <Tooth x={x} len={len} dir={1} fill={u(x % 4 === 1 ? 'old' : 'tooth')} gum={gum} />
           </g>
         ))}
+        {/* drool beading on the tips of the big teeth while the jaws hang open */}
+        <g fill="#f2f7ff" opacity={spit * 1.4}>
+          {[47, 97, 77].map((x, i) => {
+            const len = UPPER_TEETH.find(([tx]) => tx === x)![1];
+            return <ellipse key={x} cx={n1(x - len * 0.14)} cy={n1(1.6 + len + 1.8 + i * 0.6)} rx=".9" ry={n1(1.6 + i * 0.5)} />;
+          })}
+        </g>
         <path
           d="M-14 -24 C-6 -30 2 -31 8 -33 C14 -42 32 -42 36 -31 C50 -25 74 -23 98 -19 C104 -18 108 -22 114 -21 C121 -20 126 -13 124 -6 C123 -2 120 0 116 1 C102 1 96 3 84 2 C70 1 60 3 48 2 C34 1 18 3 2 3 L-14 3 Z"
           fill={u('skin')}

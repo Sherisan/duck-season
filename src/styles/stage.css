@@ -146,9 +146,88 @@
 
 /* ---- overlays ------------------------------------------------------------------ */
 
+/*
+ * The last rounds' multipliers along the top of the stage, newest on the left, fading out on the
+ * right: small frosted-glass chips in the dusk palette (coral below 2×, sunset gold to 10×, the
+ * game's blue from 10× up). The newest is lit in its colour.
+ */
+.mult-history {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 80%, transparent);
+  mask-image: linear-gradient(90deg, #000 80%, transparent);
+}
+
+.mult-pill {
+  --tone: 255, 138, 118;
+  flex: none;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(8, 10, 26, 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: rgb(var(--tone));
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.mult-pill--low {
+  --tone: 255, 138, 118;
+}
+
+.mult-pill--mid {
+  --tone: 255, 200, 97;
+}
+
+.mult-pill--high {
+  --tone: 108, 196, 255;
+  text-shadow: 0 0 8px rgba(108, 196, 255, 0.6);
+}
+
+/* the newest: lit in its own colour, and it slides in */
+.mult-pill:first-child {
+  border-color: rgba(var(--tone), 0.55);
+  background: rgba(var(--tone), 0.16);
+  box-shadow: 0 0 12px rgba(var(--tone), 0.25);
+  animation: mult-in 0.4s ease-out;
+}
+
+@keyframes mult-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mult-pill:first-child {
+    animation: none;
+  }
+}
+
 .stage__center {
   position: absolute;
-  top: 14px;
+  top: 46px;
   left: 0;
   right: 0;
   display: flex;
@@ -416,8 +495,18 @@
     height: calc(100% - 12px);
   }
   .stage__center {
-    top: 8px;
+    top: 38px;
     gap: 3px;
+  }
+  .mult-history {
+    top: 8px;
+    left: 10px;
+    right: 10px;
+    gap: 5px;
+  }
+  .mult-pill {
+    padding: 2px 8px;
+    font-size: 11px;
   }
   .gauge {
     left: 10px;
