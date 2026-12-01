@@ -358,6 +358,53 @@
   font-weight: 600;
 }
 
+/* the double-Space cash-out shortcut, on the grass above the gauge: only with a mouse and keyboard */
+.space-hint {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: 38px;
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  transition: color 0.2s;
+}
+
+.space-hint kbd {
+  padding: 1px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-bottom-width: 2px;
+  background: rgba(7, 9, 13, 0.55);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* with a bet in the air the hint lights up in the game's blue */
+.space-hint.is-live {
+  color: #fff;
+}
+
+.space-hint.is-live kbd {
+  border-color: var(--game);
+  box-shadow: 0 0 10px rgba(108, 196, 255, 0.5);
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 721px) {
+  .space-hint {
+    display: flex;
+  }
+}
+
 @media (max-width: 720px) {
   /* phones: the scene fits the stage's width (see Stage) and the extra height is sky for the read-outs */
   .stage {

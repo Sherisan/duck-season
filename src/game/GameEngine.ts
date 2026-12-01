@@ -17,9 +17,9 @@ import {
   trackRate,
   winTier,
 } from './engine';
-import type { LiveConfig, LiveCrashClient, LiveRound, LiveSnapshot, MyBet } from '../api/liveCrash';
+import type { HistoryBet, LiveConfig, LiveCrashClient, LiveRound, LiveSnapshot, MyBet } from '../api/liveCrash';
 import { fmt, fmtX, parseAmount, parseNum } from './format';
-import type { GameState, RoundsOption, Slot } from './types';
+import type { BetRow, GameState, RoundsOption, Slot } from './types';
 
 type Work = Pick<
   GameState,
@@ -34,6 +34,12 @@ export interface EngineEvents {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** A near miss: under the duck's belly (side 1) or over its head (-1), by `gap` scene units, clear of the duck. */
+function pickMiss(): { side: 1 | -1; gap: number } {
+  const side: 1 | -1 = Math.random() < 0.6 ? 1 : -1;
+  return { side, gap: side === 1 ? 42 + Math.random() * 8 : 80 + Math.random() * 8 };
+}
 
 const MAX_ROWS = 12;
 const MAX_HISTORY = 30;
@@ -74,7 +80,15 @@ export class GameEngine {
   private rng: () => number = Math.random;
   /** Out of air: the duck flies its own path until it has its breath back. */
   private breathless = false;
+  /** Where the next shot will pass the duck. */
+  private nextMiss = pickMiss();
+  /** Scene y of the top of the stage (wide screens crop the top of the sky; phones show extra above it). */
+  private viewTop = 0;
   events: EngineEvents = {};
+
+  setViewTop(top: number) {
+    this.viewTop = top;
+  }
 
   constructor(private live: LiveCrashClient) {
     const now = performance.now();
@@ -170,6 +184,7 @@ export class GameEngine {
     try {
       this.applySnapshot(await this.live.connect());
       this.set({ toast: null });
+      void this.loadMyBets();
     } catch (e) {
       this.set({ toast: `${e instanceof Error ? e.message : "Can't reach the game server."} Retrying…` });
       setTimeout(() => void this.connect(), 3000);
@@ -178,7 +193,47 @@ export class GameEngine {
     }
   }
 
+  /**
+   * Fills "Your last bets" from the server, so bets from earlier visits show after a reload. The
+   * current round's bets are left out: they join the list when the round ends. The server keeps the
+   * win but not the slot, and not the crash point of a lost bet, unless that round is still in the
+   * recent crash history.
+   */
+  private async loadMyBets() {
+    let bets: HistoryBet[];
+    try {
+      bets = await this.live.getMyBets();
+    } catch {
+      return;
+    }
+    const crashes = this.crashPoints;
+    const current = this.round?.id;
+    let id = this.state.rowId;
+    const loaded: BetRow[] = bets
+      .filter((b) => b.roundId !== current)
+      .map((b) => {
+        const win = b.win !== null && b.win > 0;
+        return {
+          id: ++id,
+          round: b.roundId,
+          slot: null,
+          bet: b.amount,
+          at: win ? b.cashedOutAt : (crashes.get(b.roundId) ?? null),
+          win,
+          profit: (b.win ?? 0) - b.amount,
+        };
+      });
+    // anything settled on screen since connecting stays on top
+    const seen = new Set(this.state.rows.map((r) => r.round));
+    const rows = [...this.state.rows, ...loaded.filter((r) => !seen.has(r.round))].slice(0, MAX_ROWS);
+    this.set({ rows, rowId: id });
+  }
+
+  /** Crash point of each round in the server's recent history. */
+  private crashPoints = new Map<number, number>();
+
   private applySnapshot(s: LiveSnapshot) {
+    this.crashPoints = new Map(s.state.history.map((h) => [h.roundId, h.crashPoint]));
     this.cfg = s.config;
     const r = s.state.round;
     const w = this.work();
@@ -255,7 +310,7 @@ export class GameEngine {
     const a = sl.bet.amount;
     sl.bet = { ...sl.bet, cashing: false };
     w.rowId += 1;
-    w.rows = [{ id: w.rowId, round: this.state.nonce, slot: i + 1, bet: a, at: m, win: false, profit: -a }, ...w.rows].slice(0, MAX_ROWS);
+    w.rows = [{ id: w.rowId, round: this.round?.id ?? this.state.nonce, slot: i + 1, bet: a, at: m, win: false, profit: -a }, ...w.rows].slice(0, MAX_ROWS);
     w.stats.rounds += 1;
     w.stats.profit -= a;
     if (sl.bet.auto) w.lim.net -= a;
@@ -367,7 +422,7 @@ export class GameEngine {
     w.lastCashAt = now;
     w.rowId += 1;
     w.rows = [
-      { id: w.rowId, round: this.round.nonce, slot: i + 1, bet: a, at: m, win: true, profit: pr },
+      { id: w.rowId, round: this.round.id, slot: i + 1, bet: a, at: m, win: true, profit: pr },
       ...w.rows,
     ].slice(0, MAX_ROWS);
     w.stats.rounds += 1;
@@ -408,14 +463,15 @@ export class GameEngine {
         duckX = dist > 0 ? s.duckX + (ddx / dist) * step : s.duckX;
         duckY = dist > 0 ? s.duckY + (ddy / dist) * step : s.duckY;
       } else {
+        // its own path, kept inside the part of the sky the stage shows
         const p = duckPosition(m, t);
-        duckX = p.x;
-        duckY = p.y;
+        duckX = clamp(p.x, SKY.minX, SKY.maxX);
+        duckY = Math.max(p.y, this.viewTop + SKY.minY);
       }
       const duckVX = (duckX - s.duckX) / dts;
       const duckVY = (duckY - s.duckY) / dts;
 
-      // the hunter's sight chases the duck
+      // the hunter's sight follows the duck smoothly
       const f = 1 - Math.exp(-trackRate(m, s.misses.length) * dts);
       const aimX = s.aimX + (duckX - s.aimX) * f;
       const aimY = s.aimY + (duckY - s.aimY) * f;
@@ -432,8 +488,11 @@ export class GameEngine {
       // he fires every second or two and misses: it is the server's crash point that ends the round
       let misses = s.misses;
       if (t >= this.nextShotT) {
-        misses = [...s.misses, { at: now, x: aimX, y: aimY }];
+        // a near miss: the shot whistles just under the duck's belly or just over its head
+        const { side, gap } = this.nextMiss;
+        misses = [...s.misses, { at: now, x: duckX, y: duckY + side * gap, duckX, duckY, side }];
         this.nextShotT = t + shotGap(this.rng(), false);
+        this.nextMiss = pickMiss();
         this.events.miss?.();
       }
 
@@ -644,6 +703,20 @@ export class GameEngine {
     this.set(w);
   }
 
+  /** Cash out every bet still in the air (the double-Space shortcut). Returns whether any was cashed. */
+  cashOutAll(): boolean {
+    const s = this.state;
+    if (s.phase !== 'flying') return false;
+    let any = false;
+    s.slots.forEach((sl, i) => {
+      if (sl.bet && sl.bet.cashedAt === null && !sl.bet.cashing && !sl.bet.pending) {
+        void this.cashOut(i);
+        any = true;
+      }
+    });
+    return any;
+  }
+
   private async cashOut(i: number) {
     const sl = this.state.slots[i];
     this.patchSlot(i, { bet: { ...sl.bet!, cashing: true } });
@@ -746,6 +819,20 @@ export class GameEngine {
   async refreshBalance() {
     try {
       this.set({ balance: await this.live.getBalance(), toast: null });
+    } catch (e) {
+      this.set({ toast: e instanceof Error ? e.message : "Can't reach the game server." });
+    }
+  }
+
+  /** Playing in demo mode (opened without a lobby token), with a demo balance. */
+  get isDemo() {
+    return this.state.online && this.live.isDemo();
+  }
+
+  /** Tops the demo balance back up to the starting amount. */
+  async refillDemo() {
+    try {
+      this.set({ balance: await this.live.refillDemo(), toast: null });
     } catch (e) {
       this.set({ toast: e instanceof Error ? e.message : "Can't reach the game server." });
     }

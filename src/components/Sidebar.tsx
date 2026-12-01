@@ -14,11 +14,12 @@ export function BetHistory({ rows }: { rows: BetRow[] }) {
         <ul className="bet-rows">
           {rows.map((r) => (
             <li key={r.id} className="bet-row">
-              <span className={`bet-row__at num ${r.win ? 'text-win' : 'text-loss'}`}>{fmtX(r.at)}</span>
+              <span className={`bet-row__at num ${r.win ? 'text-win' : 'text-loss'}`}>{r.at === null ? '—' : fmtX(r.at)}</span>
               <span className="bet-row__mid">
                 <span>{r.win ? 'Cashed out' : 'Shot down'}</span>
                 <span className="muted small num">
-                  #{r.round} · Bet {r.slot} · {fmt(r.bet)}
+                  #{r.round}
+                  {r.slot !== null && ` · Bet ${r.slot}`} · {fmt(r.bet)}
                 </span>
               </span>
               <span className={`bet-row__profit num ${r.win ? 'text-win' : 'text-loss'}`}>{fmtSigned(r.profit)}</span>

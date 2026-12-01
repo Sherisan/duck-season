@@ -51,6 +51,16 @@ export interface PublicBet {
   win: number | null;
 }
 
+/** A past bet from GetMyBets. win is null for a lost bet (or one whose round is still running). */
+export interface HistoryBet {
+  id: string;
+  roundId: number;
+  amount: number;
+  cashedOutAt: number | null;
+  win: number | null;
+  placedAt: number;
+}
+
 export interface LiveConfig {
   gameId: string;
   name: string;
@@ -170,6 +180,11 @@ export class LiveCrashClient {
     return this.call<{ ok: boolean; multiplier: number | null; win: number | null; balance: number | null; error: string | null }>('CashOut', slot);
   }
 
+  /** The player's latest bets in this game, newest first, from the server's wallet ledger (survive a reload). */
+  getMyBets() {
+    return this.call<HistoryBet[]>('GetMyBets');
+  }
+
   getBalance() {
     return this.call<number>('GetBalance');
   }
@@ -203,8 +218,15 @@ export class LiveCrashClient {
     if (!this.token) throw new Error('No game session. Open the game from the lobby.');
   }
 
+  /** Tops the demo balance back up (demo sessions only; see the API's /api/dev-refill). Returns the new balance. */
+  async refillDemo(): Promise<number> {
+    const res = await fetch(`${API_BASE}/api/dev-refill`, { method: 'POST', headers: { Authorization: `Bearer ${this.token ?? ''}` } });
+    if (!res.ok) throw new Error("Couldn't refill the demo balance.");
+    return (await res.json()).balance as number;
+  }
+
   /** Demo sessions belong to players named demo_… (see the API's /api/dev-token). */
-  private isDemo(): boolean {
+  isDemo(): boolean {
     try {
       const body = this.token?.split('.')[1];
       if (!body) return true;

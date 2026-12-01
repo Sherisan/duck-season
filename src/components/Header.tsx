@@ -2,7 +2,7 @@ import { Coin, Logo } from '../art/Tokens';
 import type { GameEngine } from '../game/GameEngine';
 import { fmt } from '../game/format';
 import type { SoundFx } from '../game/sound';
-import { HelpIcon, MenuIcon, MuteIcon, NextIcon, PrevIcon, SoundIcon } from './icons';
+import { HelpIcon, MenuIcon, MuteIcon, SoundIcon } from './icons';
 
 interface Props {
   balance: number;
@@ -49,6 +49,11 @@ export function Header({ balance, soundOn, engine, sfx, onHelp, onMenu }: Props)
           <button className="btn-ghost btn-ghost--sm" onClick={() => void engine.refreshBalance()} aria-label="Refresh balance">
             Refresh
           </button>
+          {engine.isDemo && (
+            <button className="btn-ghost btn-ghost--sm" onClick={() => void engine.refillDemo()} aria-label="Refill demo balance">
+              Refill
+            </button>
+          )}
         </div>
         <button className="icon-btn" aria-label="How to play" onClick={onHelp}>
           <HelpIcon />
@@ -63,12 +68,6 @@ export function Header({ balance, soundOn, engine, sfx, onHelp, onMenu }: Props)
           }}
         >
           {soundOn ? <SoundIcon /> : <MuteIcon />}
-        </button>
-        <button className="icon-btn nav-btn" aria-label="Previous game">
-          <PrevIcon />
-        </button>
-        <button className="icon-btn nav-btn" aria-label="Next game">
-          <NextIcon />
         </button>
       </div>
     </header>

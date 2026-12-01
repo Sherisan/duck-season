@@ -52,9 +52,11 @@ export interface Stats {
 export interface BetRow {
   id: number;
   round: number;
-  slot: number;
+  /** 1 or 2; unknown for bets loaded from the server's history. */
+  slot: number | null;
   bet: number;
-  at: number;
+  /** Cash-out or crash multiplier; null when the server's history doesn't say. */
+  at: number | null;
   win: boolean;
   profit: number;
 }
@@ -77,8 +79,14 @@ export interface FlightPoint {
 /** A shot the hunter fired and missed: where he aimed, and when. */
 export interface Miss {
   at: number;
+  /** Where the shot passes: just clear of the duck. */
   x: number;
   y: number;
+  /** Where the duck was when he fired. */
+  duckX: number;
+  duckY: number;
+  /** Which side of the duck the shot passes: 1 = under its belly, -1 = over its head. */
+  side: 1 | -1;
 }
 
 export interface RevealedRound {

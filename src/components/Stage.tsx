@@ -1,3 +1,4 @@
+import { Bullet, BulletDefs } from '../art/Bullet';
 import { Duck, type DuckState } from '../art/Duck';
 import { Hunter, type HunterMood } from '../art/Hunter';
 import { CrocLeaper, LEAPER_HEAD } from '../art/Croc';
@@ -130,10 +131,40 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
       const phone = r > PHONE_VIEW.h / PHONE_VIEW.w;
       setFit(phone ? 'phone' : r > WIDE_VIEW.h / WIDE_VIEW.w ? 'meet' : 'slice');
       setSkyTop(phone ? Math.floor(PHONE_VIEW.h - r * PHONE_VIEW.w) : 0);
+      // the scene y at the top of the stage: a wide, cropped stage hides the top of the sky, so the
+      // duck's own flight path has to stay below it
+      const fill = phone ? 'phone' : r > WIDE_VIEW.h / WIDE_VIEW.w ? 'meet' : 'slice';
+      engine.setViewTop(fill === 'phone' ? PHONE_VIEW.h - r * PHONE_VIEW.w : fill === 'slice' ? WIDE_VIEW.h - r * WIDE_VIEW.w : 0);
     });
     ro.observe(svg);
     return () => ro.disconnect();
-  }, []);
+  }, [engine]);
+  // desktop shortcut: press Space twice quickly to cash out every bet in the air
+  useEffect(() => {
+    let last = 0;
+    const typing = (t: EventTarget | null) =>
+      t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+    const onDown = (ev: KeyboardEvent) => {
+      if (ev.code !== 'Space' || typing(ev.target)) return;
+      // Space would otherwise scroll the page or press whichever button has focus
+      ev.preventDefault();
+      if (ev.repeat) return;
+      const now = performance.now();
+      if (now - last < 400) {
+        last = 0;
+        engine.cashOutAll();
+      } else last = now;
+    };
+    const onUp = (ev: KeyboardEvent) => {
+      if (ev.code === 'Space' && !typing(ev.target)) ev.preventDefault();
+    };
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+    };
+  }, [engine]);
   const faceRef = useRef<1 | -1>(1);
   const { phase: ph, now, mult: m } = s;
   const t = ph === 'flying' ? (now - s.t0) / 1000 : 0;
@@ -263,11 +294,60 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
   // --- a missed shot (the player dodged) --------------------------------------
   const lastMiss = ph === 'flying' && s.misses.length ? s.misses[s.misses.length - 1] : null;
   const me = lastMiss ? (now - lastMiss.at) / 1000 : Infinity;
-  let missLine: { x1: number; y1: number; x2: number; y2: number } | null = null;
-  if (lastMiss && me < 0.35) {
+  // seconds since that shot went past the duck (it flies on to 1.9x the distance in 1.2x SHOT_TRAVEL)
+  const missPass = me - (SHOT_TRAVEL * 1.2) / 1.9;
+  // a near miss: a tracer and a spread of pellets race from the muzzle and whistle just past the duck,
+  // knocking a feather loose; the pellets fan out on the side away from the duck
+  let missShot: {
+    bullet: { x: number; y: number; angle: number; trail: number; spread: number; side: 1 | -1 } | null;
+    smoke: { x1: number; y1: number; x2: number; y2: number };
+    fade: number;
+    whizz: { x: number; y: number; a: number; o: number } | null;
+    feather: { x: number; y: number; r: number; o: number } | null;
+  } | null = null;
+  if (lastMiss && me < 1.2) {
     const from = muzzlePosition(aimAngle(lastMiss.x, lastMiss.y, hk), hk);
-    // the shot flies on past the empty sight
-    missLine = { x1: from.x, y1: from.y, x2: from.x + (lastMiss.x - from.x) * 1.8, y2: from.y + (lastMiss.y - from.y) * 1.8 };
+    const len = Math.hypot(lastMiss.x - from.x, lastMiss.y - from.y) || 1;
+    const sx = (lastMiss.x - from.x) / len;
+    const sy = (lastMiss.y - from.y) / len;
+    // perpendicular pointing away from the duck
+    let px = -sy;
+    let py = sx;
+    if ((lastMiss.x - lastMiss.duckX) * px + (lastMiss.y - lastMiss.duckY) * py < 0) {
+      px = -px;
+      py = -py;
+    }
+    const travel = SHOT_TRAVEL * 1.2;
+    const p = Math.min(1, me / travel);
+    const reach = len * 1.9;
+    const head = reach * p;
+    const passed = me - travel * (len / reach);
+    missShot = {
+      bullet:
+        p < 1
+          ? {
+              x: from.x + sx * head,
+              y: from.y + sy * head,
+              angle: (Math.atan2(sy, sx) * 180) / Math.PI,
+              trail: Math.min(head, 240),
+              // the buckshot fans out with distance, on the side away from the duck
+              spread: Math.min(1, head / len),
+              side: px * -sy + py * sx > 0 ? 1 : -1,
+            }
+          : null,
+      smoke: { x1: from.x, y1: from.y, x2: from.x + sx * head, y2: from.y + sy * head },
+      fade: me < travel ? 1 : Math.max(0, 1 - (me - travel) / 0.25),
+      whizz: passed >= 0 && passed < 0.4 ? { x: lastMiss.x, y: lastMiss.y, a: (Math.atan2(sy, sx) * 180) / Math.PI, o: 1 - passed / 0.4 } : null,
+      feather:
+        passed >= 0 && passed < 1.1
+          ? {
+              x: lastMiss.duckX + px * 18 + sx * passed * 50 + Math.sin(passed * 7) * 8,
+              y: lastMiss.duckY + py * 18 + passed * 45,
+              r: passed * 260,
+              o: 1 - passed / 1.1,
+            }
+          : null,
+    };
   }
 
   // --- hunter -------------------------------------------------------------
@@ -392,6 +472,7 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
       : [];
   const cel = s.celebrate && now - s.celebrate.at < 3000 ? s.celebrate : null;
 
+  const liveBet = s.slots.some((x) => x.bet && x.bet.cashedAt === null);
   const gauge = Math.min(100, (Math.log(Math.max(1, m)) / Math.log(100)) * 100);
 
   return (
@@ -410,6 +491,7 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
           role="img"
           aria-label="Sir Reginald, a portly English gentleman, aims his shotgun at a duck over a marsh at sunset"
         >
+          <BulletDefs />
           <SceneSky top={skyTop} />
           <Clouds x={s.cloudX} />
           <SceneLand />
@@ -488,41 +570,68 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
                 <circle key={k} cx={death.lx + [-8, 6, -2, 10, 1][k]} cy={SURFACE - 1 - p * 3} r={1 + p * 3} fill="none" stroke="#e8f3ff" strokeWidth="1.2" opacity={1 - p} />
               );
             })}
-          {missLine && (
-            <g strokeLinecap="round" opacity={1 - me / 0.35}>
-              <line {...missLine} stroke="#ffcf6a" strokeWidth="6" opacity=".3" />
-              <line {...missLine} stroke="#fff6d6" strokeWidth="1.8" />
+          {missShot && (
+            <g strokeLinecap="round" pointerEvents="none">
+              {/* a faint smoke line left along the path */}
+              <line {...missShot.smoke} stroke="#fff1c4" strokeWidth="1.4" opacity={0.3 * missShot.fade} />
+              {missShot.bullet && <Bullet {...missShot.bullet} />}
+              {/* the air whipping past the duck */}
+              {missShot.whizz && (
+                <g
+                  transform={`translate(${missShot.whizz.x.toFixed(1)} ${missShot.whizz.y.toFixed(1)}) rotate(${missShot.whizz.a.toFixed(1)})`}
+                  opacity={missShot.whizz.o}
+                  stroke="#fff6d6"
+                  fill="none"
+                  strokeWidth="1.6"
+                >
+                  <path d="M-34 -7 Q0 -12 34 -7" />
+                  <path d="M-26 7 Q0 12 26 7" />
+                  <path d="M-46 0 H46" strokeWidth="1" opacity=".6" />
+                </g>
+              )}
+              {/* one feather clipped off: that close */}
+              {missShot.feather && (
+                <g
+                  transform={`translate(${missShot.feather.x.toFixed(1)} ${missShot.feather.y.toFixed(1)}) rotate(${missShot.feather.r.toFixed(0)}) scale(0.9)`}
+                  opacity={missShot.feather.o}
+                >
+                  <path d="M0 -11 C6 -6 6 6 0 11 C-6 6 -6 -6 0 -11 Z" fill={FEATHER_FILLS[0]} />
+                  <path d="M0 -11 V11" stroke="#3a3028" strokeWidth=".8" />
+                </g>
+              )}
             </g>
           )}
-          {lastMiss && me < 0.9 && (
+          {lastMiss && missPass >= 0 && missPass < 0.9 && (
             <text
               x={lastMiss.x}
-              y={lastMiss.y - 30 - me * 40}
+              y={lastMiss.y - 30 - missPass * 40}
               textAnchor="middle"
               className="miss-pop"
-              opacity={1 - me / 0.9}
+              opacity={1 - missPass / 0.9}
             >
               MISS!
             </text>
           )}
           {ph === 'flying' && (
-            <g transform={`translate(${s.aimX.toFixed(1)} ${s.aimY.toFixed(1)})`} opacity=".9">
+            // phones draw the scene small, so the sight is drawn larger there; bold strokes with a dark
+            // outline keep it readable against any part of the sky
+            <g transform={`translate(${s.aimX.toFixed(1)} ${s.aimY.toFixed(1)}) scale(${wide ? 0.45 : 0.8})`}>
+              <circle r="54" fill="rgba(108, 196, 255, 0.1)" />
               {/* rotating bezel: four arcs with notches */}
               <g className="reticle">
-                <circle r="52" fill="none" stroke="rgba(5, 8, 16, 0.45)" strokeWidth="5" strokeDasharray="56 25.7" />
-                <circle r="52" fill="none" style={{ stroke: 'var(--game)' }} strokeWidth="2.2" strokeDasharray="56 25.7" />
+                <circle r="52" fill="none" stroke="rgba(5, 8, 16, 0.6)" strokeWidth="9" strokeDasharray="56 25.7" />
+                <circle r="52" fill="none" style={{ stroke: 'var(--game)' }} strokeWidth="4.5" strokeDasharray="56 25.7" />
               </g>
               {/* inner ring tightens as the multiplier climbs: he's locking on */}
-              <circle r={ring} fill="none" stroke="rgba(5, 8, 16, 0.4)" strokeWidth="4" />
-              <circle r={ring} fill="none" stroke="#fff1c4" strokeWidth="1.3" />
-              {/* crosshair with a clear centre, plus range ticks */}
+              <circle r={ring} fill="none" stroke="rgba(5, 8, 16, 0.6)" strokeWidth="7" />
+              <circle r={ring} fill="none" stroke="#ffffff" strokeWidth="3" />
+              {/* crosshair with a clear centre */}
               <g strokeLinecap="round">
-                <path d="M-66 0 H-20 M20 0 H66 M0 -66 V-20 M0 20 V66" stroke="rgba(5, 8, 16, 0.45)" strokeWidth="4" />
-                <path d="M-66 0 H-20 M20 0 H66 M0 -66 V-20 M0 20 V66" stroke="#fff1c4" strokeWidth="1.6" />
-                <path d="M-30 -3.5 V3.5 M30 -3.5 V3.5 M-3.5 -30 H3.5 M-3.5 30 H3.5" stroke="#fff1c4" strokeWidth="1.4" />
+                <path d="M-68 0 H-18 M18 0 H68 M0 -68 V-18 M0 18 V68" stroke="rgba(5, 8, 16, 0.6)" strokeWidth="8" />
+                <path d="M-68 0 H-18 M18 0 H68 M0 -68 V-18 M0 18 V68" stroke="#ffffff" strokeWidth="3.5" />
               </g>
-              <circle r="2.6" fill="rgba(5, 8, 16, 0.5)" />
-              <circle r="1.6" style={{ fill: 'var(--game)' }} />
+              <circle r="6" fill="rgba(5, 8, 16, 0.6)" />
+              <circle r="4" style={{ fill: 'var(--game)' }} />
             </g>
           )}
           {/* zone mark: the thin air at the top of the sky */}
@@ -544,17 +653,13 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
               {/* faint smoke line left along the whole path */}
               <line x1={mz.x} y1={mz.y} x2={shot.hx} y2={shot.hy} stroke="#fff1c4" strokeWidth="1.2" opacity=".35" />
               {h < 0 && (
-                <g>
-                  <line x1={shot.sx} y1={shot.sy} x2={shot.hx} y2={shot.hy} stroke="#ffcf6a" strokeWidth="7" opacity=".35" />
-                  <line x1={shot.sx} y1={shot.sy} x2={shot.hx} y2={shot.hy} stroke="#fff6d6" strokeWidth="2.2" />
-                  <circle cx={shot.hx} cy={shot.hy} r="4" fill="#fff" />
-                  {/* pellets spread out from the shot line as they travel */}
-                  {[-1, -0.5, 0.5, 1].map((k, i) => {
-                    const spread = 9 * Math.min(1, e / SHOT_TRAVEL) * k;
-                    const back = (i % 2) * 10;
-                    return <circle key={k} cx={shot!.hx - ux * back - uy * spread} cy={shot!.hy - uy * back + ux * spread} r="2" fill="#ffe7a6" />;
-                  })}
-                </g>
+                <Bullet
+                  x={shot.hx}
+                  y={shot.hy}
+                  angle={(Math.atan2(uy, ux) * 180) / Math.PI}
+                  trail={Math.min(240, Math.hypot(shot.hx - mz.x, shot.hy - mz.y))}
+                  spread={Math.min(1, e / SHOT_TRAVEL) * 0.7}
+                />
               )}
             </g>
           )}
@@ -643,6 +748,11 @@ export function Stage({ s, engine }: { s: GameState; engine: GameEngine }) {
           </div>
         </div>
       )}
+
+      {/* desktop only (see stage.css): the keyboard shortcut, on the grass above the gauge */}
+      <div className={`space-hint${ph === 'flying' && liveBet ? ' is-live' : ''}`} aria-hidden="true">
+        Double-tap <kbd>Space</kbd> to cash out
+      </div>
 
       <div className="gauge">
         <span className="gauge__label">Altitude</span>

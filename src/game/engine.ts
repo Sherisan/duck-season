@@ -4,7 +4,7 @@
  * text and until the server's own config arrives.
  */
 
-export const WAIT_MS = 5000;
+export const WAIT_MS = 3000;
 export const HOLD_MS = 3400;
 export const GROWTH = 0.2;
 export const HOUSE_EDGE = 0.01;
@@ -70,15 +70,17 @@ export function sightRadius(m: number): number {
 
 /** How quickly the sight closes in on the duck (per second). Faster at high multipliers and after each miss. */
 export function trackRate(m: number, misses: number): number {
-  return 2.6 + 3.4 * Math.min(1, Math.log(m) / Math.log(20)) + misses * 1.2;
+  // steps up at 2× and again at 10×
+  const step = m >= 10 ? 4 : m >= 2 ? 2 : 0;
+  return 3.2 + 3.4 * Math.min(1, Math.log(m) / Math.log(20)) + step + misses * 1.4;
 }
 
 /**
- * Seconds until his next shot: the first comes 0.9–1.8s after take-off, then 0.6–1.3s after each miss.
+ * Seconds until his next shot: the first comes 0.7–1.4s after take-off, then 0.45–1s after each miss.
  * r is a uniform draw from the round's seeded generator, so shot times are fixed in advance too.
  */
 export function shotGap(r: number, first: boolean): number {
-  return first ? 0.9 + r * 0.9 : 0.6 + r * 0.7;
+  return first ? 0.7 + r * 0.7 : 0.45 + r * 0.55;
 }
 
 /** Deterministic generator for a round's shot times, seeded from its server seed and nonce. */
@@ -96,7 +98,8 @@ export function shotRandom(serverSeed: string, nonce: number): () => number {
 }
 
 /** Where the player can steer the duck: open sky, clear of the water, and above the hunter's hat on the left. */
-export const SKY = { minX: 40, maxX: 960, minY: 60, maxY: 440 };
+// the margins keep the whole duck (about 80 units above and either side of its centre) inside the frame
+export const SKY = { minX: 85, maxX: 915, minY: 90, maxY: 440 };
 export const SKY_OVER_HUNTER = { maxX: 380, maxY: 190 };
 
 /** After a shot or fainted duck lands in the lake, the croc leaps for it: when (s after the splash) and how long in the air. */
@@ -136,7 +139,7 @@ export function chanceFor(target: number): number {
 }
 
 /** Seconds the shot takes to reach the duck. Long enough to see the tracer. */
-export const SHOT_TRAVEL = 0.16;
+export const SHOT_TRAVEL = 0.45;
 /** Where the duck meets the lake. */
 export const SURFACE = DUCK_START.y + 8;
 export const GRAVITY = 900;

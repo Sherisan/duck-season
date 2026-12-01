@@ -1634,8 +1634,29 @@ body,
   flex-basis: 340px;
 }
 
+/* phones and narrow windows: the bet history sits under the bets, a few rows tall, scrolling */
 .layout__side > .panel {
-  display: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 150px;
+  overflow: hidden;
+}
+
+.layout__side > .panel .bet-rows {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* phones (not the lobby's mini player): bets and history drawn at 75% size, so the stage keeps more room */
+@media (max-width: 699px) and (min-height: 421px) {
+  .layout .bet-panel,
+  .layout__side > .panel {
+    zoom: 0.75;
+  }
+  .layout__side > .panel {
+    max-height: 200px;
+  }
 }
 
 .footer {
@@ -1661,6 +1682,7 @@ body,
   .layout__side > .panel {
     display: flex;
     flex: 1 1 0;
+    max-height: none;
     min-height: 0;
     overflow: hidden;
   }
@@ -1728,14 +1750,16 @@ body,
     gap: 6px;
   }
   .layout__side .bet-panel {
+    /* everything in the bet panels drawn at 60% size */
+    zoom: 0.6;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(100px, 34%);
+    grid-template-columns: minmax(0, 1fr) auto minmax(124px, 36%);
     grid-template-areas:
       'title toggles toggles'
       'amount amount btn'
       'chips chips btn';
-    gap: 4px 6px;
-    padding: 6px 7px 6px 13px;
+    gap: 7px 8px;
+    padding: 10px 10px 10px 16px;
   }
   .layout__side .bet-panel__head,
   .layout__side .bet-panel__body,
@@ -1757,14 +1781,14 @@ body,
   }
   .layout__side .bet-panel__label {
     flex: none;
-    font-size: 12px;
+    font-size: 15px;
   }
   .layout__side .bet-panel__state {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 11px;
+    font-size: 13px;
   }
   .layout__side .bet-panel__toggles {
     grid-area: toggles;
@@ -1772,54 +1796,54 @@ body,
     justify-content: flex-end;
   }
   .layout__side .toggle {
-    height: 24px;
-    padding: 0 6px 0 7px;
-    font-size: 11px;
+    height: 30px;
+    padding: 0 9px 0 10px;
+    font-size: 13px;
     white-space: nowrap;
   }
   .layout__side .amount {
     grid-area: amount;
-    height: 36px;
+    height: 48px;
   }
   .layout__side .amount > svg {
     display: none;
   }
   .layout__side .amount__input {
-    height: 20px;
-    font-size: 15px;
+    height: 26px;
+    font-size: 20px;
   }
   .layout__side .step {
-    width: 30px;
-    font-size: 12px;
+    width: 40px;
+    font-size: 15px;
   }
   .layout__side .chips {
     grid-area: chips;
-    gap: 2px;
-    padding: 3px 2px;
+    gap: 5px;
+    padding: 4px 2px;
   }
   .layout__side .chip,
   .layout__side .chip svg {
-    width: 25px;
-    height: 25px;
+    width: 33px;
+    height: 33px;
   }
   .layout__side .chip-max {
-    padding: 0 6px;
-    font-size: 10px;
+    padding: 0 9px;
+    font-size: 13px;
     letter-spacing: 0.04em;
   }
   .layout__side .bet-panel__body .big-btn {
     grid-area: btn;
     min-height: 0;
-    gap: 4px;
-    padding: 5px 5px 8px;
+    gap: 6px;
+    padding: 8px 6px 10px;
   }
   .layout__side .bet-panel__body .big-btn__label {
-    font-size: 14px;
+    font-size: 19px;
     text-align: center;
   }
   .layout__side .bet-panel__body .big-btn__sub {
-    padding: 2px 5px;
-    font-size: 10px;
+    padding: 3px 7px;
+    font-size: 12px;
     line-height: 1.25;
   }
   .layout__side .bet-panel .cashout-row,
